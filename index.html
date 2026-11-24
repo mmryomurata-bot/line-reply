@@ -1028,7 +1028,22 @@ const APPS = [['inbox', '💬', '受信箱'], ['stock', '📦', '在庫'], ['pl'
 let APP = 'inbox', ROLE = '';
 try { APP = localStorage.getItem('bhApp') || 'inbox'; } catch (e) {}
 // 外注用の合言葉(2026-11-13)では受信箱だけ。分かるまで切りかえは出さない
-call('ibxRole').then(r => { ROLE = r; if (APP !== 'inbox') setApp(r === 'owner' ? APP : 'inbox'); else renderSw(); }).catch(() => {});
+// 1回失敗すると切りかえが出ないままだった(2026-11-24 オーナー「PL消えた」)→ 前回の結果を端末に覚えて先に出し、失敗したらやり直す
+function roleApply(r) { ROLE = r; if (APP !== 'inbox') setApp(r === 'owner' ? APP : 'inbox'); else renderSw(); }
+try { const c = JSON.parse(localStorage.getItem('ibx_role') || 'null'); if (c && c.k === K && c.r) roleApply(c.r); } catch (e) {}
+let roleTry = 0, roleOk = false;
+function roleCheck() {
+  if (roleOk) return;
+  call('ibxRole').then(r => {
+    roleOk = true; try { localStorage.setItem('ibx_role', JSON.stringify({ k: K, r: r })); } catch (e) {}
+    if (r !== ROLE) roleApply(r);
+  }).catch(e => {
+    if (/合言葉/.test(String(e && e.message || e))) { try { localStorage.removeItem('ibx_role'); } catch (x) {} roleApply(''); return; }
+    if (++roleTry < 8) setTimeout(roleCheck, Math.min(30000, 2000 * roleTry));
+  });
+}
+roleCheck();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !roleOk) { roleTry = 0; roleCheck(); } });
 function renderSw() {
   if (ROLE !== 'owner') { document.querySelectorAll('[data-sw]').forEach(el => { el.innerHTML = ''; }); return; }
   const h = APPS.map(a => `<button class="${a[0] === APP ? 'on' : ''}" onclick="setApp('${a[0]}')">${a[1]}${a[2]}</button>`).join('');
