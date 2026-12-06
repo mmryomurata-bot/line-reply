@@ -389,6 +389,7 @@
   <div class="quick">
     <span id="tFree" class="qfree"></span>
     <button id="qResume" class="qres" onclick="resumeAsk()" style="display:none"></button>
+    <button id="qStart" class="qres" onclick="startHearing()" style="display:none">▶ ヒアリングを始める</button>
     <button id="qOff" class="qoff" onclick="offOpen()" style="display:none">休み・早退</button>
     <button onclick="quickSend('お願いします！')">お願いします！</button>
     <button onclick="quickSend(BOW)"><img src="https://stickershop.line-scdn.net/stickershop/v1/sticker/52002739/android/sticker.png" alt="">ペコリ</button>
@@ -689,6 +690,20 @@ function renderMode() {
   ss(document.getElementById('qOff'), rw && rw.today ? '' : 'none'); // 出勤中の人だけ
   if (rw && rw.pend) { ss(b, ''); sp(b, 'textContent', rw.ask === '完了' ? '✅ 受入れ⭕️にする' : '▶ 続きを聞く（' + rw.ask + '）'); }
   else ss(b, 'none');
+  ss(document.getElementById('qStart'), rw && rw.fresh && !rw.pend ? '' : 'none'); // 新しく友だち追加しただけの人(2026-12-06)
+}
+let startBusy = false;
+async function startHearing() {
+  const rw = curRow(); if (!rw || !rw.fresh || startBusy) return;
+  if (!confirm(rw.name + 'さんに、いつものあいさつ（フルネームとご出勤予定の日程を聞く文）を送って、ヒアリングを始めます。よろしいですか？')) return;
+  startBusy = true; toast('送っています…', 3000);
+  try {
+    const r = await call('ibxStartHearing', rw.user);
+    if (!r.ok) { toast('できませんでした: ' + r.reason, 4500); return; }
+    toast('あいさつを送りました（' + r.how + '）。返事で台帳と照合できたら、ボットが出勤時間から聞きます', 5000);
+    rw.fresh = false; renderMode(); loadAll && loadAll();
+  } catch (e) { toast('できませんでした: ' + e.message, 4500); }
+  finally { startBusy = false; }
 }
 // 出勤取り消し(2026-11-12): 急に来なくなった人。今日だけ休み / 残りも全部なし
 function offOpen() { const rw = curRow(); if (!rw) return; document.getElementById('offT').textContent = rw.name + 'さん'; document.getElementById('offs').style.display = 'flex'; }
