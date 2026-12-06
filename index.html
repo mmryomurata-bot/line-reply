@@ -274,6 +274,7 @@
   .app h1 { padding-right:170px; }
   .mnav { display:flex; align-items:center; justify-content:center; gap:18px; padding:10px 0 6px; font-weight:800; font-size:16px; }
   .mnav button { border:0; background:#f0f1f3; border-radius:50%; width:32px; height:32px; font-size:18px; color:#333; }
+  .mnav { position:relative; } .mnav button.sbdl { position:absolute; right:12px; top:50%; transform:translateY(-35%); width:auto; height:32px; border-radius:16px; padding:0 12px; font-size:12px; font-weight:800; background:#111; color:#fff; }
   .stabs { display:flex; } .stabs button { flex:1; border:0; background:none; padding:10px 0 9px; font-size:14px; font-weight:800; color:#999; border-bottom:2px solid transparent; }
   .stabs button.on { color:#111; border-bottom-color:#111; }
   .card { background:#fff; border-radius:14px; margin:12px 12px 0; padding:14px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
@@ -408,7 +409,7 @@
   <button class="offc" onclick="offClose()">やめる</button>
 </div></div>
 <div class="app" id="appStock"><header><div class="appsw" data-sw></div><h1>在庫</h1><div style="height:12px"></div></header><div id="stBody"></div><div style="height:70px"></div><button class="fab" onclick="stEdit()">＋ 品目を追加</button></div>
-<div class="app" id="appPl"><header><div class="appsw" data-sw></div><h1>PL</h1><div class="mnav"><button onclick="plMove(-1)">‹</button><span id="plYm"></span><button onclick="plMove(1)">›</button></div><div class="stabs" id="plTabs"></div></header><div id="plBody"></div><div style="height:70px"></div><button class="fab" id="plFab" onclick="expEdit()">＋ 経費</button></div>
+<div class="app" id="appPl"><header><div class="appsw" data-sw></div><h1>PL</h1><div class="mnav"><button onclick="plMove(-1)">‹</button><span id="plYm"></span><button onclick="plMove(1)">›</button><button class="sbdl" onclick="sbDownload()">⬇ SB</button></div><div class="stabs" id="plTabs"></div></header><div id="plBody"></div><div style="height:70px"></div><button class="fab" id="plFab" onclick="expEdit()">＋ 経費</button></div>
 <div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div class="box" id="sheetBox"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -1240,6 +1241,8 @@ function plRefHtml() {
   let h = `<div class="pnote">SB（紹介料）は、前の月に紹介した女性が接客した本数から計算し、この月の末に払う分として入ります（例：10月分を11月末に払う → 11月のPLに「10月のSB」）。紹介者は台帳（問い合わせ台帳）の「紹介者」欄から取っています。</div>`;
   const cr = (P.rules || {})['*'] || {};
   h += `<div class="card"><h3>全員共通の決まり</h3><div class="rule"><select id="rtAll"><option value="">決まりなし</option>${Object.keys(types).map(t => `<option value="${t}" ${cr.type === t ? 'selected' : ''}>${types[t]}</option>`).join('')}</select><input id="rvAll" inputmode="decimal" value="${cr.type ? cr.v : ''}" placeholder="数字"><button class="pbtn sm" onclick="refRuleAll()">保存</button></div><div class="d" style="font-size:12px;color:#999">紹介者ごとの決まりを入れた人は、そちらが優先されます。</div></div>`;
+  // 2026-12-06 オーナー指示: SBを会社ごとに。台帳の「紹介会社」で分ける
+  if ((P.cos || []).length) h += `<div class="card"><h3>会社ごと（${sbLabel()}）<span>${yen(P.refTotal)}</span></h3>${P.cos.map(o => `<div class="lrow"><div class="m"><div class="t">${esc(o.co)}</div><div class="d">${o.n}本</div></div><div class="a">${yen(o.fee)}${o.unset ? '<div class="neg" style="font-size:11px">未設定' + o.unset + '人</div>' : ''}</div></div>`).join('')}<button class="pbtn" style="width:100%;margin-top:10px" onclick="sbDownload()">⬇ 会社ごとのSBをダウンロード</button><div class="d" style="font-size:12px;color:#999;margin-top:6px">台帳の「紹介会社」で分けています（七波グループはGAFA、ほかはOWL）。</div></div>`;
   h += `<div class="card"><h3>${sbLabel()}（${+P.ym.slice(5)}月末に払う）<span>${yen(P.refTotal)}</span></h3>`;
   if (!P.refs.length) h += '<div class="d" style="color:#999">前の月に紹介者のついた女性の予約はありません</div>';
   P.refs.forEach((r, i) => {
@@ -1253,10 +1256,32 @@ function plRefHtml() {
     </div>`;
   });
   h += '</div>';
-  const none = P.casts.filter(c => !c.ref);
+  const none = P.casts.filter(c => !c.ref && !['藤宮さき'].includes(c.c)); // 藤宮さきはダミー(2026-12-06 オーナー)
   const ex = P.refExtra || {}, opt = v => `<option value="">紹介者なし</option>` + P.refNames.map(n => `<option ${n === v ? 'selected' : ''}>${esc(n)}</option>`).join('');
   if (none.length || Object.keys(ex).length) h += `<div class="card"><h3>台帳に紹介者が無い女性</h3>${none.map(c => `<div class="lrow"><div class="m"><div class="t">${esc(c.c)}</div><div class="d">この月 ${c.n}本</div></div><select onchange="refExtra('${esc(c.c)}', this.value)" style="font-size:14px;padding:6px;border:1px solid #e3e3e3;border-radius:8px">${opt('')}</select></div>`).join('')}${Object.keys(ex).map(g => `<div class="lrow"><div class="m"><div class="t">${esc(g)}</div><div class="d">ここで紹介者を入れた人</div></div><select onchange="refExtra('${esc(g)}', this.value)" style="font-size:14px;padding:6px;border:1px solid #e3e3e3;border-radius:8px">${opt(ex[g])}</select></div>`).join('')}<div class="d" style="font-size:12px;color:#999;margin-top:6px">台帳に行が無い人も、ここで紹介者を選ぶとSBに入ります。台帳に紹介者を入れても同じです。</div></div>`;
   return h;
+}
+// SB明細のダウンロード(2026-12-06 オーナー指示: PLから一発で。会社ごとの合計＋明細。Excel・Numbersで開けるCSV)
+async function sbDownload() {
+  if (!PL || PL.ym !== PLYM) { toast('読み込み中です。少し待ってからもう一度押してください'); return; }
+  const P = PL, sbm = +P.sbYm.slice(5), pm = +P.ym.slice(5), types = P.refTypes || {}, rules = P.rules || {};
+  const q = v => { const t = String(v === null || v === undefined ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const ruleTxt = (r, c) => { const x = rules[r + '|' + c] || rules[r] || rules['*']; return x && x.type ? (types[x.type] || x.type) + ' ' + x.v + (rules[r + '|' + c] ? '（この人だけ）' : rules[r] ? '' : '（共通）') : '未設定'; };
+  const L = [];
+  L.push([`${P.ym.slice(0, 4)}年${pm}月PL　SB明細（${sbm}月の本数分・${pm}月末払い）`]);
+  L.push([`作成 ${P.at}`]);
+  L.push([]);
+  L.push(['紹介会社', '本数', 'SB金額', '支払済み']);
+  (P.cos || []).filter(o => o.fee > 0).forEach(o => { const pd = P.refs.filter(r => (r.co || 'OWL') === o.co); L.push([o.co, o.n, o.fee, pd.length && pd.every(r => r.paid) ? '済み' : '']); });
+  L.push(['合計', (P.cos || []).reduce((a, o) => a + o.n, 0), P.refTotal, '']);
+  if (!(P.cos || []).length) L.push(['（前の月に紹介者のついた女性の予約はありません）']);
+  const csv = '﻿' + L.map(r => r.map(q).join(',')).join('\r\n') + '\r\n';
+  const name = `SB_${P.ym.replace('-', '年')}月PL_${sbm}月分.csv`;
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  try { const f = new File([blob], name, { type: 'text/csv' }); if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  toast('ダウンロードしました');
 }
 async function refExtra(g, ref) {
   try { await call('plRefExtra', g, ref); toast('保存しました'); PL = null; plLoad(); } catch (x) { toast('保存できませんでした: ' + (x.message || x), 5000); }
