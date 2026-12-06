@@ -274,7 +274,7 @@
   .app h1 { padding-right:170px; }
   .mnav { display:flex; align-items:center; justify-content:center; gap:18px; padding:10px 0 6px; font-weight:800; font-size:16px; }
   .mnav button { border:0; background:#f0f1f3; border-radius:50%; width:32px; height:32px; font-size:18px; color:#333; }
-  .mnav { position:relative; } .mnav button.sbdl { position:absolute; right:12px; top:50%; transform:translateY(-35%); width:auto; height:32px; border-radius:16px; padding:0 12px; font-size:12px; font-weight:800; background:#111; color:#fff; }
+  .pldl { display:flex; justify-content:flex-end; align-items:center; gap:6px; padding:0 12px 6px; font-size:12px; color:#999; } .pldl:empty { display:none; } .pldl button { border:0; background:#111; color:#fff; font-weight:800; font-size:12px; border-radius:14px; padding:6px 12px; }
   .stabs { display:flex; } .stabs button { flex:1; border:0; background:none; padding:10px 0 9px; font-size:14px; font-weight:800; color:#999; border-bottom:2px solid transparent; }
   .stabs button.on { color:#111; border-bottom-color:#111; }
   .card { background:#fff; border-radius:14px; margin:12px 12px 0; padding:14px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
@@ -409,7 +409,7 @@
   <button class="offc" onclick="offClose()">やめる</button>
 </div></div>
 <div class="app" id="appStock"><header><div class="appsw" data-sw></div><h1>在庫</h1><div style="height:12px"></div></header><div id="stBody"></div><div style="height:70px"></div><button class="fab" onclick="stEdit()">＋ 品目を追加</button></div>
-<div class="app" id="appPl"><header><div class="appsw" data-sw></div><h1>PL</h1><div class="mnav"><button onclick="plMove(-1)">‹</button><span id="plYm"></span><button onclick="plMove(1)">›</button><button class="sbdl" onclick="sbDownload()">⬇ SB</button></div><div class="stabs" id="plTabs"></div></header><div id="plBody"></div><div style="height:70px"></div><button class="fab" id="plFab" onclick="expEdit()">＋ 経費</button></div>
+<div class="app" id="appPl"><header><div class="appsw" data-sw></div><h1>PL</h1><div class="mnav"><button onclick="plMove(-1)">‹</button><span id="plYm"></span><button onclick="plMove(1)">›</button></div><div id="plDl" class="pldl"></div><div class="stabs" id="plTabs"></div></header><div id="plBody"></div><div style="height:70px"></div><button class="fab" id="plFab" onclick="expEdit()">＋ 経費</button></div>
 <div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div class="box" id="sheetBox"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -1127,6 +1127,9 @@ function plRender() {
   const tabs = [['sum', '概要'], ['exp', '経費'], ['ref', 'SB']];
   document.getElementById('plTabs').innerHTML = tabs.map(t => `<button class="${t[0] === PLTAB ? 'on' : ''}" onclick="plSetTab('${t[0]}')">${t[1]}${t[0] === 'ref' && PL && PL.refUnset ? ' <span class="chip" style="background:#fdecea;color:#d93025">未設定' + PL.refUnset + '</span>' : ''}</button>`).join('');
   document.getElementById('plFab').style.display = PLTAB === 'ref' ? 'none' : '';
+  // SBのシートは会社ごとに別のファイル(取引先に送るので、他の会社の分を混ぜない 2026-12-06 オーナー)
+  const dl = PL && PL.ym === PLYM ? (PL.cos || []).filter(o => o.fee > 0) : [];
+  document.getElementById('plDl').innerHTML = dl.length ? `<span>${PL.sbYm ? +PL.sbYm.slice(5) : ''}月分SBシート</span>` + dl.map(o => `<button onclick="sbDownload('${esc(o.co)}')">⬇ ${esc(o.co)}</button>`).join('') : '';
   if (!PL) return;
   const b = document.getElementById('plBody');
   if (PLTAB === 'sum') b.innerHTML = plSumHtml();
@@ -1242,7 +1245,7 @@ function plRefHtml() {
   const cr = (P.rules || {})['*'] || {};
   h += `<div class="card"><h3>全員共通の決まり</h3><div class="rule"><select id="rtAll"><option value="">決まりなし</option>${Object.keys(types).map(t => `<option value="${t}" ${cr.type === t ? 'selected' : ''}>${types[t]}</option>`).join('')}</select><input id="rvAll" inputmode="decimal" value="${cr.type ? cr.v : ''}" placeholder="数字"><button class="pbtn sm" onclick="refRuleAll()">保存</button></div><div class="d" style="font-size:12px;color:#999">紹介者ごとの決まりを入れた人は、そちらが優先されます。</div></div>`;
   // 2026-12-06 オーナー指示: SBを会社ごとに。台帳の「紹介会社」で分ける
-  if ((P.cos || []).length) h += `<div class="card"><h3>会社ごと（${sbLabel()}）<span>${yen(P.refTotal)}</span></h3>${P.cos.map(o => `<div class="lrow"><div class="m"><div class="t">${esc(o.co)}</div><div class="d">${o.n}本</div></div><div class="a">${yen(o.fee)}${o.unset ? '<div class="neg" style="font-size:11px">未設定' + o.unset + '人</div>' : ''}</div></div>`).join('')}<button class="pbtn" style="width:100%;margin-top:10px" onclick="sbDownload()">⬇ 会社ごとのSBをダウンロード</button><div class="d" style="font-size:12px;color:#999;margin-top:6px">台帳の「紹介会社」で分けています（七波グループはGAFA、ほかはOWL）。</div></div>`;
+  if ((P.cos || []).length) h += `<div class="card"><h3>会社ごと（${sbLabel()}）<span>${yen(P.refTotal)}</span></h3>${P.cos.map(o => `<div class="lrow"><div class="m"><div class="t">${esc(o.co)}</div><div class="d">${o.n}本</div></div><div class="a">${yen(o.fee)}${o.unset ? '<div class="neg" style="font-size:11px">未設定' + o.unset + '人</div>' : ''}</div>${o.fee > 0 ? `<button class="pbtn sm g" style="margin-left:8px" onclick="sbDownload('${esc(o.co)}')">⬇</button>` : ''}</div>`).join('')}<div class="d" style="font-size:12px;color:#999;margin-top:6px">台帳の「紹介会社」で分けています（七波グループはGAFA、ほかはOWL）。⬇でその会社の分だけのファイルになります（他の会社の分は入りません）。</div></div>`;
   h += `<div class="card"><h3>${sbLabel()}（${+P.ym.slice(5)}月末に払う）<span>${yen(P.refTotal)}</span></h3>`;
   if (!P.refs.length) h += '<div class="d" style="color:#999">前の月に紹介者のついた女性の予約はありません</div>';
   P.refs.forEach((r, i) => {
@@ -1261,24 +1264,60 @@ function plRefHtml() {
   if (none.length || Object.keys(ex).length) h += `<div class="card"><h3>台帳に紹介者が無い女性</h3>${none.map(c => `<div class="lrow"><div class="m"><div class="t">${esc(c.c)}</div><div class="d">この月 ${c.n}本</div></div><select onchange="refExtra('${esc(c.c)}', this.value)" style="font-size:14px;padding:6px;border:1px solid #e3e3e3;border-radius:8px">${opt('')}</select></div>`).join('')}${Object.keys(ex).map(g => `<div class="lrow"><div class="m"><div class="t">${esc(g)}</div><div class="d">ここで紹介者を入れた人</div></div><select onchange="refExtra('${esc(g)}', this.value)" style="font-size:14px;padding:6px;border:1px solid #e3e3e3;border-radius:8px">${opt(ex[g])}</select></div>`).join('')}<div class="d" style="font-size:12px;color:#999;margin-top:6px">台帳に行が無い人も、ここで紹介者を選ぶとSBに入ります。台帳に紹介者を入れても同じです。</div></div>`;
   return h;
 }
-// SB明細のダウンロード(2026-12-06 オーナー指示: PLから一発で。会社ごとの合計＋明細。Excel・Numbersで開けるCSV)
-async function sbDownload() {
+// SBのダウンロード(2026-12-06 オーナー指示): 会社ごとのシート(OWL・GAFA)に、誰が何本・いくらかを並べたExcel。
+// co を渡すとその会社だけのファイル(会社に送る用)。ゼロ本の人は載せない
+function xlsx_(sheets) { // sheets: [{name, rows:[[...]], widths:[...]}] → Blob(.xlsx)。外部ライブラリなしの最小構成
+  const enc = new TextEncoder(), X = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const sheetXml = sh => '<' + '?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    + (sh.widths ? '<cols>' + sh.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>' : '')
+    + '<sheetData>' + sh.rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => {
+      if (v === '' || v === null || v === undefined) return '';
+      const ref = col(ci) + (ri + 1), b = !!(sh.bold && sh.bold.includes(ri)), y = typeof v === 'number' && !!(sh.yen && sh.yen.includes(ci));
+      const n = y ? (b ? 3 : 2) : (b ? 1 : 0), st = n ? ` s="${n}"` : '';
+      return typeof v === 'number' ? `<c r="${ref}"${st}><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"${st}><is><t>${X(v)}</t></is></c>`;
+    }).join('') + '</row>').join('') + '</sheetData></worksheet>';
+  const files = [
+    ['[Content_Types].xml', '<' + '?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' + sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '</Types>'],
+    ['_rels/.rels', '<' + '?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<' + '?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + sheets.map((s, i) => `<sheet name="${X(s.name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<' + '?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') + `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', '<' + '?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;¥&quot;#,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>'],
+  ].concat(sheets.map((s, i) => ['xl/worksheets/sheet' + (i + 1) + '.xml', sheetXml(s)]));
+  const T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+  const crc = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const parts = [], cen = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  files.forEach(([n, s]) => {
+    const nb = enc.encode(n), d = enc.encode(s), c = crc(d);
+    const lh = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(nb.length), ...u16(0)]);
+    parts.push(lh, nb, d);
+    cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(c), ...u32(d.length), ...u32(d.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), nb);
+    off += lh.length + nb.length + d.length;
+  });
+  const csize = cen.reduce((a, b) => a + b.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(csize), ...u32(off), ...u16(0)]);
+  return new Blob([...parts, ...cen, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function sbSheets_(P, only) {
+  const sbm = +P.sbYm.slice(5), pm = +P.ym.slice(5);
+  return (P.cos || []).filter(o => o.fee > 0 && (!only || o.co === only)).map(o => {
+    const rows = [];
+    P.refs.forEach(r => (r.casts || []).forEach(c => { if ((c.co || 'OWL') === o.co && c.n > 0) rows.push([c.c, /（紹介者不明）$/.test(r.ref) ? '' : r.ref, c.n, r.rule && r.rule.type === 'fix' ? '' : (c.fee === null || c.fee === undefined ? '未設定' : c.fee)]); }));
+    P.refs.filter(r => (r.co || 'OWL') === o.co && r.rule && r.rule.type === 'fix' && r.fee).forEach(r => rows.push(['（月額）', r.ref, '', r.fee]));
+    rows.sort((a, b) => (Number(b[2]) || 0) - (Number(a[2]) || 0) || String(a[0]).localeCompare(String(b[0]), 'ja'));
+    const all = [[`${o.co}　${sbm}月分SB（${pm}月末払い）`], [], ['名前', '紹介者', '本数', 'SB金額'], ...rows, ['合計', '', o.n, o.fee]];
+    return { name: o.co, rows: all, widths: [16, 22, 8, 12], bold: [0, 2, all.length - 1], yen: [3] };
+  });
+}
+async function sbDownload(co) {
+  if (!co) return;
   if (!PL || PL.ym !== PLYM) { toast('読み込み中です。少し待ってからもう一度押してください'); return; }
-  const P = PL, sbm = +P.sbYm.slice(5), pm = +P.ym.slice(5), types = P.refTypes || {}, rules = P.rules || {};
-  const q = v => { const t = String(v === null || v === undefined ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const ruleTxt = (r, c) => { const x = rules[r + '|' + c] || rules[r] || rules['*']; return x && x.type ? (types[x.type] || x.type) + ' ' + x.v + (rules[r + '|' + c] ? '（この人だけ）' : rules[r] ? '' : '（共通）') : '未設定'; };
-  const L = [];
-  L.push([`${P.ym.slice(0, 4)}年${pm}月PL　SB明細（${sbm}月の本数分・${pm}月末払い）`]);
-  L.push([`作成 ${P.at}`]);
-  L.push([]);
-  L.push(['紹介会社', '本数', 'SB金額', '支払済み']);
-  (P.cos || []).filter(o => o.fee > 0).forEach(o => { const pd = P.refs.filter(r => (r.co || 'OWL') === o.co); L.push([o.co, o.n, o.fee, pd.length && pd.every(r => r.paid) ? '済み' : '']); });
-  L.push(['合計', (P.cos || []).reduce((a, o) => a + o.n, 0), P.refTotal, '']);
-  if (!(P.cos || []).length) L.push(['（前の月に紹介者のついた女性の予約はありません）']);
-  const csv = '﻿' + L.map(r => r.map(q).join(',')).join('\r\n') + '\r\n';
-  const name = `SB_${P.ym.replace('-', '年')}月PL_${sbm}月分.csv`;
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  try { const f = new File([blob], name, { type: 'text/csv' }); if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const P = PL, sh = sbSheets_(P, co);
+  if (!sh.length) { toast('この月のSBはありません'); return; }
+  const name = `SB_${co}_${+P.sbYm.slice(5)}月分.xlsx`;
+  const blob = xlsx_(sh);
+  try { const f = new File([blob], name, { type: blob.type }); if (/iPhone|iPad|Android/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   toast('ダウンロードしました');
