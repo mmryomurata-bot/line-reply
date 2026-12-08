@@ -695,12 +695,12 @@ function renderMode() {
 let startBusy = false;
 async function startHearing() {
   const rw = curRow(); if (!rw || !rw.fresh || startBusy) return;
-  if (!confirm(rw.name + 'さんに、いつものあいさつ（フルネームとご出勤予定の日程を聞く文）を送って、ヒアリングを始めます。よろしいですか？')) return;
+  if (!confirm(rw.name + 'さんのヒアリングを始めます。名前と日程をもう送ってきていれば台帳とつないで出勤時間から、まだならいつものあいさつ（フルネームと日程を聞く文）から聞きます。よろしいですか？')) return;
   startBusy = true; toast('送っています…', 3000);
   try {
     const r = await call('ibxStartHearing', rw.user);
-    if (!r.ok) { toast('できませんでした: ' + r.reason, 4500); return; }
-    toast('あいさつを送りました（' + r.how + '）。返事で台帳と照合できたら、ボットが出勤時間から聞きます', 5000);
+    if (!r.ok) { toast('できませんでした: ' + r.reason, 8000); return; }
+    toast(r.matched ? r.how : 'あいさつを送りました（' + r.how + '）。返事で台帳と照合できたら、ボットが出勤時間から聞きます', 5000);
     rw.fresh = false; renderMode(); loadAll && loadAll();
   } catch (e) { toast('できませんでした: ' + e.message, 4500); }
   finally { startBusy = false; }
